@@ -8,7 +8,7 @@ with sync_playwright() as p:
     ovf=lambda t: errs.append(f'OVF {t}') if pg.evaluate("document.documentElement.scrollWidth")>370 else None
     pg.goto(B+'#/f/psy'); pg.wait_for_selector('.tile')
     print("psy:", [t.replace("\n"," | ") for t in pg.locator(".tile").all_inner_texts()])
-    pg.click('.tile:has-text("Entwicklung")'); pg.wait_for_selector('.mode'); print('-> ', pg.url.split('#')[1], pg.inner_text('h1'))
+    pg.click('.tile:has-text("Entwicklung")'); pg.wait_for_timeout(300); pg.click('.tile:has-text("Quizfragen")'); pg.wait_for_selector('.mode'); print('-> ', pg.url.split('#')[1], pg.inner_text('h1'))
     def modes(): return [pg.inner_text(f'.mode >> nth={i}').replace('\n',' ') for i in range(pg.locator('.mode').count())]
     print('alle:', modes()); ovf('hub'); pg.screenshot(path='/tmp/mq_hub.png')
     pg.click('[data-wk="3"]'); pg.wait_for_timeout(150); print('w3:', modes(), pg.locator('.wkchips .on').inner_text())

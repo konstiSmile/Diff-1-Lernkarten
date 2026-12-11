@@ -1704,6 +1704,7 @@
   var AB_PSY = {
     'SV': 'Sprachverständnis', 'VRV': 'Visuell-räumliche Verarbeitung', 'FS': 'Fluides Schlussfolgern', 'AGD': 'Arbeitsgedächtnis', 'VG': 'Verarbeitungsgeschwindigkeit',
     'BZF': 'Buchstaben-Zahlen-Folgen', 'GF': 'Gemeinsamkeiten finden', 'KTT': 'Klassische Testtheorie', 'KT': 'Konzentrationstest', 'MT': 'Mosaik-Test',
+    'EEG': 'Elektroenzephalografie', 'MRT': 'Magnetresonanztomografie', 'fMRT': 'funktionelle Magnetresonanztomografie', 'fNIRS': 'funktionelle Nahinfrarotspektroskopie', 'MAOA': 'Monoaminoxidase A',
     'IQ': 'Intelligenzquotient', 'SD': 'Standardabweichung', 'M': 'Mittelwert', 'PR': 'Prozentrang', 'KI': 'Konfidenzintervall', 'WP': 'Wertpunkte',
     'ADHS': 'Aufmerksamkeitsdefizit-/Hyperaktivitätsstörung', 'WISC': 'Wechsler Intelligence Scale for Children', 'HAWIK': 'Hamburg-Wechsler-Intelligenztest für Kinder',
     'PISA': 'Programme for International Student Assessment', 'TIMSS': 'Trends in International Mathematics and Science Study', 'IGLU': 'Internationale Grundschul-Lese-Untersuchung', 'VERA': 'Vergleichsarbeiten',

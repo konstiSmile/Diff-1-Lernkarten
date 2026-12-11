@@ -62,7 +62,7 @@ def pers_cards(key, title, sub, num, lab=None):
     for c in data_pers.CARDS[key]:
         cid = f"psy-pers-{key}-{c['key']}"
         out.append(dict(id=cid, red=False, src=c['src'], q=tex.convert(c['q']), a=tex.convert(c['a'])))
-        search.append(dict(s='psy', title=c['src'], label=f'Karteikarte · Kap. {lab or num}', route=f'/f/psy/{key}?c={cid}', kw=c['kw'], text=tex.plain(c['q']) + ' — ' + tex.plain(c['a'])))
+        search.append(dict(s='psy', title=c['src'], label=f'Karteikarte · Kap. {lab or num}', route=f'/f/psy/{key}?c={cid}', kw=c['kw'].replace(' KLAERUNG', ''), text=tex.plain(c['q']) + ' — ' + tex.plain(c['a'])))
     return dict(id=key, group='pers', title=title, sub=sub, kind='cards', placeholder=False, cards=out)
 def pers_chapter(key, title, num, lab=None):
     ch = pers_cards(key, title, 'Karteikarten, Multiple Choice, Richtig/Falsch, Lückentext, Zeit-Simulation', num, lab)
@@ -79,7 +79,7 @@ def diag_chapter(key, title, num):
     for c in data_diag.CARDS[key]:
         cid = f"psy-diag-{key}-{c['key']}"
         out.append(dict(id=cid, red=False, src=c['src'], q=tex.convert(c['q']), a=tex.convert(c['a'])))
-        search.append(dict(s='psy', title=c['src'], label=f'Karteikarte · Diagnostik {num}', route=f'/f/psy/{key}?c={cid}', kw=c['kw'], text=tex.plain(c['q']) + ' — ' + tex.plain(c['a'])))
+        search.append(dict(s='psy', title=c['src'], label=f'Karteikarte · Diagnostik {num}', route=f'/f/psy/{key}?c={cid}', kw=c['kw'].replace(' KLAERUNG', ''), text=tex.plain(c['q']) + ' — ' + tex.plain(c['a'])))
     its = [i for i in data_diag.ITEMS if i['src'] == 'Diagnostik · Teil %d' % num]
     for it in its:
         search.append(dict(s='psy', title=it['src'], label=TYPES[it['type']], route=f"/f/psy/{key}?q={it['id']}", kw=it.get('kw', ''), text=test_text(it)))
@@ -157,6 +157,20 @@ entw_mq['group'] = 'entw'; entw_mq['weeks'] = [dict(n=n, t=t) for n, t in data_e
 for e in search:
     if e['s'] == 'psy' and e['route'].startswith('/f/psy/mq?'): e['label'] = 'Richtig/Falsch · Moodle-Quiz'
 
+# ---------------------------------------------------------------- Psycho Entwicklung: Einheit 1 (v67)
+import data_entw1
+def entw_chapter(mod, key, title, lab):
+    out = []
+    for c in mod.CARDS:
+        cid = f"psy-entw-{key}-{c['key']}"
+        out.append(dict(id=cid, red=False, src=c['src'], q=tex.convert(c['q']), a=tex.convert(c['a'])))
+        search.append(dict(s='psy', title=c['src'], label='Karteikarte · ' + lab, route=f'/f/psy/{key}?c={cid}', kw=c['kw'].replace(' KLAERUNG', ''), text=tex.plain(c['q']) + ' — ' + tex.plain(c['a'])))
+    for it in mod.ITEMS:
+        search.append(dict(s='psy', title=it['src'], label=TYPES[it['type']], route=f"/f/psy/{key}?q={it['id']}", kw=it.get('kw', '').replace(' KLAERUNG', ''), text=test_text(it)))
+    items = [conv_item(i) for i in mod.ITEMS]
+    return dict(id=key, group='entw', title=title, sub='Karteikarten, Multiple Choice, Richtig/Falsch, Lückentext, Zeit-Simulation', kind='cards', placeholder=False, cards=out, items=items)
+entw_e1 = entw_chapter(data_entw1, 'e1', 'Einheit 1 · Einführung, Methoden, Gehirn und Lernen', 'Entwicklung 1')
+
 ALLG_GROUP = dict(id='allg', name='Allgemein', desc='Formeln, Begriffe, Beweistechniken und Rechenwege aus Skripten und Übungen')
 
 CONTENT = dict(name=NAME, version=VERSION, subjects=[
@@ -173,7 +187,7 @@ CONTENT = dict(name=NAME, version=VERSION, subjects=[
         quer10, quer11] + quer_allg + [quer_schema]),
     dict(id='psy', name='Psycho 2', desc='Persönlichkeit, Entwicklung, Diagnostik', exam='2027-01-29', examTime='8–10 Uhr', groups=[
         dict(id='pers', name='Persönlichkeitspsychologie', desc='Eigenschaften, Methoden, Theorien'),
-        dict(id='entw', name='Entwicklungspsychologie', desc='Quizfragen aus dem Moodlekurs'),
+        dict(id='entw', name='Entwicklungspsychologie', desc='Einheiten der Vorlesung, Quizfragen aus dem Moodlekurs'),
         dict(id='diag', name='Diagnostische Psychologie', desc='Beobachtung, Tests, Gütekriterien, Normen, Schulleistungstests')], chapters=[
         pers_chapter('k1', 'Kapitel 1 · Einführung und Eigenschaften', 1),
         pers_chapter('k2', 'Kapitel 2 · Methoden', 2),
@@ -187,7 +201,7 @@ CONTENT = dict(name=NAME, version=VERSION, subjects=[
         diag_chapter('d2', 'Teil 2 · Strategien, Bezugsnormen, Messfehler, Gütekriterien', 2),
         diag_chapter('d3', 'Teil 3 · Diagnostische Entscheidung, Normwerte, Normskalen', 3),
         diag_chapter('d4', 'Teil 4 · Schulleistungstests: Klassifikation, Konstruktion, Einsatz', 4),
-        entw_mq]),
+        entw_e1, entw_mq]),
 ], search=search)
 js = 'window.CONTENT = ' + json.dumps(CONTENT, ensure_ascii=False).replace('</', '<\\/') + ';\n'
 assert 'http' not in re.sub(r'xmlns=\\"http://www.w3.org/1998/Math/MathML\\"', '', js), 'externe Verweise'
@@ -274,7 +288,7 @@ FILES = ['./', 'index.html', 'app.css', 'app.js', 'content.js', 'qr.svg', 'font/
          'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png']
 open(f'{OUT}/sw.js', 'w', encoding='utf-8').write(f'''// Offline-Speicher für {NAME}.
 // Bei jeder Änderung an Inhalten oder Code die Versionsnummer erhöhen (v8 -> v9 ...).
-const CACHE = 'lernkiste-v66';
+const CACHE = 'lernkiste-v67';
 const FILES = {json.dumps(FILES)};
 
 self.addEventListener('install', e => {{
