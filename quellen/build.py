@@ -150,6 +150,13 @@ def schema_chapter(sid, cid):
 quer_schema = schema_chapter('quer', 'rs-dgl1')
 quer11['rel'] = dict(href='#/f/quer/rs-dgl1', t='Rechenschema: ' + data_schema.TITLE, d='Fahrplan mit Mustersätzen und Aufgaben zum Aufdecken')
 
+# ---------------------------------------------------------------- Psycho Entwicklung: Quizfragen aus dem Moodlekurs (v66)
+import data_entw_moodle
+entw_mq = tests_chapter('data_entw_moodle', 'psy', 'mq', 'Quizfragen – Moodlekurs', 'Richtig/Falsch-Aussagen aus dem Moodle-Quiz, nach Woche wählbar', False)
+entw_mq['group'] = 'entw'; entw_mq['weeks'] = [dict(n=n, t=t) for n, t in data_entw_moodle.WEEKS]
+for e in search:
+    if e['s'] == 'psy' and e['route'].startswith('/f/psy/mq?'): e['label'] = 'Richtig/Falsch · Moodle-Quiz'
+
 ALLG_GROUP = dict(id='allg', name='Allgemein', desc='Formeln, Begriffe, Beweistechniken und Rechenwege aus Skripten und Übungen')
 
 CONTENT = dict(name=NAME, version=VERSION, subjects=[
@@ -166,7 +173,7 @@ CONTENT = dict(name=NAME, version=VERSION, subjects=[
         quer10, quer11] + quer_allg + [quer_schema]),
     dict(id='psy', name='Psycho 2', desc='Persönlichkeit, Entwicklung, Diagnostik', exam='2027-01-29', examTime='8–10 Uhr', groups=[
         dict(id='pers', name='Persönlichkeitspsychologie', desc='Eigenschaften, Methoden, Theorien'),
-        dict(id='entw', name='Entwicklungspsychologie', desc='Kommt später'),
+        dict(id='entw', name='Entwicklungspsychologie', desc='Quizfragen aus dem Moodlekurs'),
         dict(id='diag', name='Diagnostische Psychologie', desc='Beobachtung, Tests, Gütekriterien, Normen, Schulleistungstests')], chapters=[
         pers_chapter('k1', 'Kapitel 1 · Einführung und Eigenschaften', 1),
         pers_chapter('k2', 'Kapitel 2 · Methoden', 2),
@@ -179,7 +186,8 @@ CONTENT = dict(name=NAME, version=VERSION, subjects=[
         diag_chapter('d1', 'Teil 1 · Grundlagen, Beobachtung, Tests, Interviews', 1),
         diag_chapter('d2', 'Teil 2 · Strategien, Bezugsnormen, Messfehler, Gütekriterien', 2),
         diag_chapter('d3', 'Teil 3 · Diagnostische Entscheidung, Normwerte, Normskalen', 3),
-        diag_chapter('d4', 'Teil 4 · Schulleistungstests: Klassifikation, Konstruktion, Einsatz', 4)]),
+        diag_chapter('d4', 'Teil 4 · Schulleistungstests: Klassifikation, Konstruktion, Einsatz', 4),
+        entw_mq]),
 ], search=search)
 js = 'window.CONTENT = ' + json.dumps(CONTENT, ensure_ascii=False).replace('</', '<\\/') + ';\n'
 assert 'http' not in re.sub(r'xmlns=\\"http://www.w3.org/1998/Math/MathML\\"', '', js), 'externe Verweise'
@@ -266,7 +274,7 @@ FILES = ['./', 'index.html', 'app.css', 'app.js', 'content.js', 'qr.svg', 'font/
          'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png']
 open(f'{OUT}/sw.js', 'w', encoding='utf-8').write(f'''// Offline-Speicher für {NAME}.
 // Bei jeder Änderung an Inhalten oder Code die Versionsnummer erhöhen (v8 -> v9 ...).
-const CACHE = 'lernkiste-v65';
+const CACHE = 'lernkiste-v66';
 const FILES = {json.dumps(FILES)};
 
 self.addEventListener('install', e => {{

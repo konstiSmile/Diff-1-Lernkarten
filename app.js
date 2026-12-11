@@ -5,7 +5,7 @@
   // Feedback: Google-Apps-Script-Web-App, schreibt in eine private Google-Tabelle
   var FB_URL = 'https://script.google.com/macros/s/AKfycbz4r4-dfoJQUeoy8WQayF3W7S6ddmKt8bujKiew7bUV5JmCUVMop5dhP5pDgDmMZtMm/exec';
   var FB_MAX = 2000, FB_Q = 'lernkiste-fbq', DEV_KEY = 'lernkiste-dev';
-  var DEFAULTS = { theme: 'auto', font: 1, cardFilter: 'red', name: '', cardOrder: 'script', testN: 10, examMin: 20, examN: 12, mixMode: 'even', mixSubs: null, stats: 1, statsAsked: 0, lastBackup: 0, ownDirty: 0, ownTip: 0, nagDay: '', mDue: 1, mGoal: 30, mChain: 1, mCount: 1, mMosaic: 1, mBadges: 1, obDone: 0, favs: null, homeHide: null, tint: null, rsMode: 's' };
+  var DEFAULTS = { theme: 'auto', font: 1, cardFilter: 'red', name: '', cardOrder: 'script', testN: 10, examMin: 20, examN: 12, mixMode: 'even', mixSubs: null, stats: 1, statsAsked: 0, lastBackup: 0, ownDirty: 0, ownTip: 0, nagDay: '', mDue: 1, mGoal: 30, mChain: 1, mCount: 1, mMosaic: 1, mBadges: 1, obDone: 0, favs: null, homeHide: null, tint: null, rsMode: 's', wk: null };
 
   // ====================================================================== Helfer
   function $(s, r) { return (r || document).querySelector(s); }
@@ -792,7 +792,7 @@
     if (ch.kind === 'schema') desc = 'Fahrplan mit Mustersätzen, Aufgaben zum Aufdecken';
     else if (ch.cards && ch.items) desc = 'Karteikarten, Multiple Choice, Richtig/Falsch, Lückentext, Zeit-Simulation';
     else if (ch.cards) desc = 'Karteikarten';
-    else { var b2 = tests(s.id, ch.id).best.exam; if (b2 !== undefined) parts.push('Klausur ' + b2 + ' %'); desc = 'Tests: Multiple Choice, Lückentext, Richtig/Falsch, Zeit-Simulation'; }
+    else { var b2 = tests(s.id, ch.id).best.exam; if (b2 !== undefined) parts.push('Klausur ' + b2 + ' %'); desc = ch.weeks ? 'Richtig/Falsch nach Woche, Zeit-Simulation' : 'Tests: Multiple Choice, Lückentext, Richtig/Falsch, Zeit-Simulation'; }
     var ck = s.id + '/' + ch.id;
     return '<a class="tile s-' + s.id + tintCls(tintOf(s.id, ch.group, ch.id)) + '"' + (ch.placeholder ? '' : ' data-lp="sec" data-k="' + ck + '"') + ' href="#/f/' + s.id + '/' + ch.id + '">' + (ch.placeholder ? '<span class="badge">Gerüst</span>' : '') +
       '<div><h2 class="name">' + (isFav(ck) ? '<span class="favst" aria-label="Favorit">' + STAR + '</span>' : '') + esc(ch.title) + '</h2><p class="desc">' + esc(desc) + '</p>' + (ch.note ? '<p class="cnote">' + esc(ch.note) + '</p>' : '') + '</div>' +
@@ -1161,6 +1161,10 @@
   function testsView(s, ch, q) {
     var ITEMS = ch.items, BYID = {}; ITEMS.forEach(function (i) { BYID[i.id] = i; });
     var T = tests(s.id, ch.id), st = DB.settings;
+    // v66: Wochenwahl (Moodle-Quiz Entwicklung) – filtert alle Runden, Lesen, Mosaik, Zeit-Simulation und „Falsche Fragen“
+    var WKK = s.id + '/' + ch.id, WK = 0;
+    function setWk() { WK = ch.weeks && st.wk && st.wk[WKK] || 0; if (WK && !ch.weeks.some(function (w) { return w.n === WK; })) WK = 0; ITEMS = WK ? ch.items.filter(function (i) { return i.wk === WK; }) : ch.items; }
+    setWk();
     var sh = s.mix ? function (l) { return mixShuffle(l, st.mixMode === 'even'); } : shuffle;
     function pool(type) { return ITEMS.filter(function (i) { return i.type === type; }); }
     function nav(extra) { return '<div class="nav">' + backLink(backHref(s.href || '#/f/' + s.id), fromSearch() ? 'Suche' : s.name) + (extra || '') + '</div>'; }
@@ -1174,28 +1178,31 @@
 
     function hub() {
       setImm(false);
+      setWk();
       var counts = { mc: pool('mc').length, tf: pool('tf').length, gap: pool('gap').length }, total = ITEMS.length;
       var h = nav() + '<h1 style="font-size:1.55rem">' + esc(ch.title) + '</h1><p class="sub">' + esc(ch.sub || '') + '</p>' + (ch.note ? '<p class="cnote hub">' + esc(ch.note) + '</p>' : '');
       if (ch.placeholder) h += '<div class="banner"><b>Gerüst:</b> Das sind nur Beispielfragen, damit du die Test-Funktionen ausprobieren kannst. Die echten Inhalte folgen.</div>';
+      if (ch.weeks) h += '<div class="chips wkchips"><span class="lbl">Woche</span>' + [0].concat(ch.weeks.map(function (w) { return w.n; })).map(function (n) { return '<button class="chip' + (WK === n ? ' on' : '') + '" data-wk="' + n + '">' + (n || 'Alle') + '</button>'; }).join('') + '</div>';
       h += '<div class="chips"><span class="lbl">Fragen pro Runde</span>' + [5, 10, 0].map(function (n) { return '<button class="chip' + (st.testN === n ? ' on' : '') + '" data-n="' + n + '">' + (n || 'Alle') + '</button>'; }).join('') + '</div>';
       var cardsMode = '';
       if (ch.cards) {
         var kn = ch.cards.filter(function (c) { return DB.progress[c.id] === 'known'; }).length;
         cardsMode = '<button class="mode" data-m="cards"><span class="ico">' + ic('cards') + '</span><span><span class="t">Karteikarten</span><br><span class="d">Umdrehen, gewusst oder nochmal</span></span><span class="r">' + ch.cards.length + ' Karten' + (kn ? '<b>' + kn + ' gewusst</b>' : '') + '</span></button>';
       }
-      h += '<div class="modes">' + cardsMode + MODES.map(function (m) {
-        var c = m.id === 'exam' ? total : counts[m.id], b = T.best[m.id];
-        return '<button class="mode" data-m="' + m.id + '"' + (c ? '' : ' disabled') + '><span class="ico">' + ic(m.ico) + '</span><span><span class="t">' + m.name + '</span><br><span class="d">' + (m.id === 'mc' && s.id === 'psy' ? 'Vier Antworten, 1 bis 4 richtig' : m.desc) + '</span></span>' +
-          '<span class="r">' + c + ' Fragen' + (b !== undefined ? '<b>Bestwert ' + b + ' %</b>' : '') + '</span></button>';
+      h += '<div class="modes">' + cardsMode + MODES.filter(function (m) { return !ch.weeks || m.id === 'exam' || counts[m.id]; }).map(function (m) {
+        var c = m.id === 'exam' ? total : counts[m.id], b = T.best[m.id + (WK ? '-w' + WK : '')];
+        return '<button class="mode" data-m="' + m.id + '"' + (c ? '' : ' disabled') + '><span class="ico">' + ic(m.ico) + '</span><span><span class="t">' + m.name + '</span><br><span class="d">' + (m.id === 'mc' && s.id === 'psy' ? 'Vier Antworten, 1 bis 4 richtig' : m.id === 'tf' && ch.weeks ? 'Aussage einschätzen, sofort mit Lösung' : m.desc) + '</span></span>' +
+          '<span class="r">' + c + (ch.weeks ? ' Aussagen' : ' Fragen') + (b !== undefined ? '<b>Bestwert ' + b + ' %</b>' : '') + '</span></button>';
       }).join('') + '</div>';
       if (ch.rel) h += '<a class="mode rsrel" href="' + ch.rel.href + '"><span class="ico">' + ic('book') + '</span><span><span class="t">' + esc(ch.rel.t) + '</span><br><span class="d">' + esc(ch.rel.d) + '</span></span>' + CHEV + '</a>';
       h += '<div class="row" style="margin-top:14px">' + (ch.cards ? '<button class="ghost" id="readC">' + ic('book') + 'Karten lesen</button>' : '') + '<button class="ghost" id="readQ">' + ic('book') + 'Fragen lesen</button></div>';
       if (st.mMosaic && !s.mix) h += mosaicHTML(ITEMS);
-      var wr = T.wrong.filter(function (id) { return BYID[id]; });
+      var wr = T.wrong.filter(function (id) { return BYID[id] && (!WK || BYID[id].wk === WK); });
       if (wr.length) h += '<div class="row" style="margin-top:14px"><button class="ghost" id="wrong">Falsche Fragen wiederholen (' + wr.length + ')</button></div>';
       h += '<div class="tools"><button id="reset">Fortschritt zurücksetzen</button></div>';
       view.innerHTML = h;
-      $$('.chip').forEach(function (b) { b.onclick = function () { st.testN = parseInt(b.dataset.n, 10); save(); hub(); }; });
+      $$('[data-n]').forEach(function (b) { b.onclick = function () { st.testN = parseInt(b.dataset.n, 10); save(); hub(); }; });
+      $$('[data-wk]').forEach(function (b) { b.onclick = function () { var o = Object.assign({}, st.wk || {}); o[WKK] = parseInt(b.dataset.wk, 10); st.wk = o; save(); hub(); }; });
       $$('.mode').forEach(function (b) { b.onclick = function () { start(b.dataset.m); }; });
       $('#readQ').onclick = function () { readItems(0); };
       if (st.mMosaic && !s.mix) wireMosaic(ITEMS, function (id) { run([prep(id)], 'wrong', 'Einzelfrage'); });
@@ -1329,7 +1336,7 @@
         if (!results.length) return hub();
         var pts = results.reduce(function (a, r) { return a + r.s; }, 0), pct = Math.round(pts / results.length * 100);
         results.forEach(finishLog);
-        if (mode !== 'wrong' && (T.best[mode] === undefined || pct > T.best[mode])) T.best[mode] = pct; T.ts = Date.now();
+        var bk = mode + (WK ? '-w' + WK : ''); if (mode !== 'wrong' && (T.best[bk] === undefined || pct > T.best[bk])) T.best[bk] = pct; T.ts = Date.now();
         save(); badgeCheck();
         var bad = results.filter(function (r) { return r.s < 1; }), hasP = results.some(function (r) { return r.p !== undefined; });
         var h = nav() + '<div class="card"><div class="score"><div class="big">' + pct + ' %</div><div class="note">' + (hasP ? breakdown(results) : fmt(pts) + ' von ' + results.length + ' richtig') + (skipped ? ' · ' + skipped + ' übersprungen' : '') + ' · ' + title + '</div></div></div>';
@@ -1401,7 +1408,7 @@
         });
         var pct = Math.round(pts / queue.length * 100), hasP = rows.some(function (r) { return r.p !== undefined; });
         rows.forEach(finishLog);
-        if (T.best.exam === undefined || pct > T.best.exam) T.best.exam = pct;
+        var ek = WK ? 'exam-w' + WK : 'exam'; if (T.best[ek] === undefined || pct > T.best[ek]) T.best[ek] = pct;
         save(); badgeCheck();
         var used = Math.round((Date.now() - (end - minutes * 60000)) / 1000);
         view.innerHTML = nav() + '<div class="card"><div class="score"><div class="big">' + (hasP ? pct + ' %' : fmt(pts) + ' / ' + queue.length) + '</div><div class="note">' + (hasP ? breakdown(rows) : pct + ' %') + ' · Note ' + noteFor(pct) + ' (Richtwert)' +
@@ -2307,6 +2314,8 @@
         '<p>Die Liste <b>Meine Begriffe</b> findest du auf der Startseite und im jeweiligen Fach. Gibt es keine passende Erklärung, tippe auf <b>Erklärung fehlt melden</b>, dann ergänzen wir sie.</p>') +
       Q('Was sind Rechenschemata?',
         '<p>Ein Fahrplan für einen Aufgabentyp, z. B. lineare DGL 1. Ordnung (Querschnitt → Rechenschemata). Unter <b>Überblick</b> stehen die Schritte; antippen zeigt den Mustersatz zum Auswendiglernen, typische Fehler und ein Beispiel.</p><p>Unter <b>Aufgaben</b> rechnest du auf Papier und deckst Schritt für Schritt auf. Nach jedem Schritt bewertest du dich selbst. „Mit Schritten“ zeigt vorher, welcher Schritt dran ist, „Wie in der Klausur“ nicht.</p>') +
+      Q('Was sind die Quizfragen aus dem Moodlekurs?',
+        '<p>Unter Psycho 2 → Entwicklungspsychologie findest du die Richtig/Falsch-Aussagen aus dem Moodle-Quiz zur Vorlesung. Oben wählst du die <b>Woche</b> (oder <b>Alle</b>); Runden, Lesen, Zeit-Simulation und „Falsche Fragen wiederholen“ nehmen dann nur diese Woche. Die Rechtschreibung ist korrigiert, der Inhalt ist wie im Quiz.</p>') +
       Q('Was bedeuten Abkürzungen wie DGL oder AWP?',
         '<p>Gepunktet unterstrichene Abkürzungen kannst du antippen. Oben erscheint dann kurz die Langform, z. B. <b>AWP = Anfangswertproblem</b>. In Antwortknöpfen hältst du die Abkürzung gedrückt, damit du nicht aus Versehen antwortest.</p>') +
       Q('Wie lege ich Favoriten an oder ändere Farben?',
