@@ -1642,7 +1642,19 @@
     root.normalize();
   }
   // Knopf oben rechts in der Fragekarte; an = Wörter antippen, mehrere nebeneinander ergeben einen Begriff
+  // v68: Leiste schließen per ✕, Tippen daneben, Wischen nach unten; nächste Frage schließt sie
+  var kwCur = null;
+  function kwSwipe(el, fn) {
+    var y0 = null, dy = 0;
+    el.addEventListener('touchstart', function (e) { if (e.target.closest('button')) return; y0 = e.touches[0].clientY; dy = 0; el.style.transition = 'none'; }, { passive: true });
+    el.addEventListener('touchmove', function (e) { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); el.style.transform = 'translateY(' + dy + 'px)'; el.style.opacity = String(Math.max(.3, 1 - dy / 160)); }, { passive: true });
+    el.addEventListener('touchend', function () {
+      if (y0 === null) return; y0 = null; el.style.transition = '';
+      if (dy > 50) fn(); else { el.style.transform = ''; el.style.opacity = ''; }
+    });
+  }
   function kwAttach(card, it, sid) {
+    if (kwCur) kwCur();
     if (!card) return;
     card.classList.add('haskw');
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'kwbtn'; btn.setAttribute('aria-label', 'Begriff nachschlagen'); btn.setAttribute('aria-pressed', 'false'); btn.innerHTML = KW_IC;
@@ -1657,10 +1669,12 @@
       $$('.kw.sel', card).forEach(function (x) { x.classList.remove('sel'); });
       sel.forEach(function (x) { x.classList.add('sel'); });
       var t = phrase(), core = t ? kwCore(t).length : 0;
-      bar.innerHTML = t && !core ? '<div class="kwt"><b>„' + esc(t) + '“</b><small>Allgemeines Wort · tippe den Fachbegriff daneben an</small></div><div class="kwacts"><button type="button" class="ghost" id="kwOff">Fertig</button></div>'
+      bar.innerHTML = t && !core ? '<div class="kwt"><b>„' + esc(t) + '“</b><small>Allgemeines Wort · tippe den Fachbegriff daneben an</small></div>'
         : t ? '<div class="kwt"><b>„' + esc(t) + '“</b><small>' + (kwHas(sid, t) ? 'Auf deiner Liste' : 'Weitere Wörter daneben antippen für längere Begriffe') + '</small></div>' +
         '<div class="kwacts"><button type="button" class="ghost" id="kwListB">' + (kwHas(sid, t) ? 'Gemerkt ✓' : 'Merken') + '</button><button type="button" class="primary" id="kwExpl">Erklärung</button></div>'
-        : '<div class="kwt"><b>Begriff antippen</b><small>Zum Nachschlagen oder Merken</small></div><div class="kwacts"><button type="button" class="ghost" id="kwOff">Fertig</button></div>';
+        : '<div class="kwt"><b>Begriff antippen</b><small>Zum Nachschlagen oder Merken</small></div>';
+      bar.insertAdjacentHTML('beforeend', '<button type="button" class="kwx" aria-label="Schließen">' + ic('x') + '</button>');
+      $('.kwx', bar).onclick = function () { set(false); };
       var o = $('#kwOff', bar); if (o) o.onclick = function () { set(false); };
       var l = $('#kwListB', bar); if (l) l.onclick = function () { var now = !kwHas(sid, t); kwSet(sid, t, now, { q: it.id, src: it.src }); toast(now ? 'Auf deiner Liste „Meine Begriffe“' : 'Von der Liste genommen'); paint(); };
       var e = $('#kwExpl', bar); if (e) e.onclick = function () { kwShow(t, sid, { q: it.id, src: it.src, done: paint }); };
@@ -1678,19 +1692,25 @@
         else sel = [w];
         paint(); return;
       }
-      // im Begriffe-Modus nicht versehentlich antworten oder umdrehen
-      if (ev.target.closest('.opt, .rfbtns button, #card, .stmt') && !ev.target.closest('.kwbtn')) { ev.preventDefault(); ev.stopPropagation(); }
+      // v68: Tippen außerhalb von Karte und Leiste beendet den Begriffe-Modus (ohne zu antworten)
+      if (ev.target.closest('.kwbar, .kwbtn, .pvwrap')) return;
+      ev.preventDefault(); ev.stopPropagation();
+      if (!card.contains(ev.target)) set(false);
     }
     function set(v) {
       on = v; sel = []; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); card.classList.toggle('kwon', on);
       if (on) {
         kwWrap(card);
+        if (kwCur) kwCur();
+        $$('.kwbar').forEach(function (x) { x.remove(); });
         bar = document.createElement('div'); bar.className = 'kwbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Begriff'); document.body.appendChild(bar); paint();
+        kwSwipe(bar, function () { set(false); });
+        kwCur = function () { set(false); };
         mo = new MutationObserver(function () { mo.disconnect(); kwWrap(card); mo.observe(card, { childList: true, subtree: true }); }); mo.observe(card, { childList: true, subtree: true });
         document.addEventListener('click', onTap, true);
       } else {
         if (mo) mo.disconnect(); mo = null;
-        if (bar) bar.remove(); bar = null;
+        if (bar) bar.remove(); bar = null; kwCur = null;
         document.removeEventListener('click', onTap, true);
         kwUnwrap(card);
       }
@@ -2311,7 +2331,7 @@
       Q('Wie teile ich die App?',
         '<p>Einstellungen → <b>App teilen</b>. Dort lässt du den QR-Code abfotografieren, kopierst den Link oder verschickst ihn mit <b>Teilen</b>. Dein Lernstand wird dabei nicht mitgeschickt.</p>') +
       Q('Wie merke ich mir Begriffe, die ich nicht kenne?',
-        '<ol><li>Tippe in einer Frage oben rechts auf <span class="kwi sm">' + KW_IC + '</span>.</li><li>Tippe das Wort an. Für längere Begriffe tippst du die Wörter daneben dazu.</li><li><b>Erklärung</b> zeigt die passende Karteikarte aus diesem Fach. Gibt es noch keine, siehst du eine passende Testfrage mit Lösung. <b>Merken</b> setzt den Begriff auf deine Liste.</li></ol>' +
+        '<ol><li>Tippe in einer Frage oben rechts auf <span class="kwi sm">' + KW_IC + '</span>.</li><li>Tippe das Wort an. Für längere Begriffe tippst du die Wörter daneben dazu.</li><li><b>Erklärung</b> zeigt die passende Karteikarte aus diesem Fach. Gibt es noch keine, siehst du eine passende Testfrage mit Lösung. <b>Merken</b> setzt den Begriff auf deine Liste.</li><li>Zum Beenden tippst du auf das ✕ der Leiste, daneben oder wischst die Leiste nach unten. Bei der nächsten Frage verschwindet sie von selbst.</li></ol>' +
         '<p>Die Liste <b>Meine Begriffe</b> findest du auf der Startseite und im jeweiligen Fach. Gibt es keine passende Erklärung, tippe auf <b>Erklärung fehlt melden</b>, dann ergänzen wir sie.</p>') +
       Q('Was sind Rechenschemata?',
         '<p>Ein Fahrplan für einen Aufgabentyp, z. B. lineare DGL 1. Ordnung (Querschnitt → Rechenschemata). Unter <b>Überblick</b> stehen die Schritte; antippen zeigt den Mustersatz zum Auswendiglernen, typische Fehler und ein Beispiel.</p><p>Unter <b>Aufgaben</b> rechnest du auf Papier und deckst Schritt für Schritt auf. Nach jedem Schritt bewertest du dich selbst. „Mit Schritten“ zeigt vorher, welcher Schritt dran ist, „Wie in der Klausur“ nicht.</p>') +
